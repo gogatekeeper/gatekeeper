@@ -222,6 +222,7 @@ type Config struct {
 	EnableIDTokenClaims                bool              `env:"ENABLE_ID_TOKEN_CLAIMS" json:"enable-id-token-claims" usage:"extract claims also from id token, you can then use --add-claims option to specify claims from id token" yaml:"enable-id-token-claims"`
 	EnableUserInfoClaims               bool              `env:"ENABLE_USER_INFO_CLAIMS" json:"enable-user-info-claims" usage:"extract information from userinfo endpoint, you can then use --add-claims to specify claims" yaml:"enable-user-info-claims"`
 	OverrideDestinationHeaders         bool              `env:"OVERRIDE_DESTINATION_HEADERS" json:"override-destination-headers" usage:"enables overriding headers set by gatekeeper by your upstream, flag present only for backward compatibility" yaml:"override-destination-headers"`
+	DisableVersion                     bool              `env:"DISABLE_VERSION" json:"disable-version" usage:"disable version reporting in health handler response header" yaml:"disable-version"`
 	IsDiscoverURILegacy                bool              `json:"-"`
 }
 

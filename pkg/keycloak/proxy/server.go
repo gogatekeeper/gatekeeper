@@ -554,7 +554,7 @@ func (r *OauthProxy) CreateReverseProxy() error {
 		zap.String("path", path.Clean(WithOAuthURI(constant.HealthURL))),
 	)
 
-	adminEngine.Get(constant.HealthURL, handlers.HealthHandler)
+	adminEngine.Get(constant.HealthURL, handlers.HealthHandler(r.Config.DisableVersion))
 
 	if r.Config.EnableMetrics {
 		r.Log.Info(

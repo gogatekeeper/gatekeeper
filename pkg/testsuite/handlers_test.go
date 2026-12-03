@@ -1135,25 +1135,84 @@ func TestCallbackURL(t *testing.T) {
 func TestHealthHandler(t *testing.T) {
 	cfg := newFakeKeycloakConfig()
 	uri := utils.WithOAuthURI(cfg.BaseURI, cfg.OAuthURI)(constant.HealthURL)
-	requests := []fakeRequest{
+
+	testCases := []struct {
+		Name              string
+		ProxySettings     func(c *config.Config)
+		ExecutionSettings []fakeRequest
+	}{
 		{
-			URI:          uri,
-			ExpectedCode: http.StatusOK,
-			ExpectedContent: func(body string, testNum int) {
-				assert.Equal(
-					t, "OK\n", body,
-					"case %d, expected content: %s, got: %s",
-					testNum, "OK\n", body,
-				)
+			Name:          "TestHealthOKWithVersion",
+			ProxySettings: func(_ *config.Config) {},
+			ExecutionSettings: []fakeRequest{
+				{
+					URI:          uri,
+					ExpectedCode: http.StatusOK,
+					ExpectedContent: func(body string, testNum int) {
+						assert.Equal(
+							t, "OK\n", body,
+							"case %d, expected content: %s, got: %s",
+							testNum, "OK\n", body,
+						)
+					},
+					ExpectedHeadersValidator: map[string]func(*testing.T, *config.Config, string){
+						constant.VersionHeader: func(t *testing.T, _ *config.Config, value string) {
+							t.Helper()
+							assert.NotEmpty(t, value, "version must be present")
+						},
+					},
+				},
+				{
+					URI:          uri,
+					Method:       http.MethodHead,
+					ExpectedCode: http.StatusMethodNotAllowed,
+				},
 			},
 		},
 		{
-			URI:          uri,
-			Method:       http.MethodHead,
-			ExpectedCode: http.StatusMethodNotAllowed,
+			Name: "TestHealthOKWithoutVersion",
+			ProxySettings: func(cfg *config.Config) {
+				cfg.DisableVersion = true
+			},
+			ExecutionSettings: []fakeRequest{
+				{
+					URI:          uri,
+					ExpectedCode: http.StatusOK,
+					ExpectedContent: func(body string, testNum int) {
+						assert.Equal(
+							t, "OK\n", body,
+							"case %d, expected content: %s, got: %s",
+							testNum, "OK\n", body,
+						)
+					},
+					ExpectedHeadersValidator: map[string]func(*testing.T, *config.Config, string){
+						constant.VersionHeader: func(t *testing.T, _ *config.Config, value string) {
+							t.Helper()
+							assert.Empty(t, value, "version must not be present")
+						},
+					},
+				},
+				{
+					URI:          uri,
+					Method:       http.MethodHead,
+					ExpectedCode: http.StatusMethodNotAllowed,
+				},
+			},
 		},
 	}
-	newFakeProxy(nil, &fakeAuthConfig{}).RunTests(t, requests)
+
+	for _, testCase := range testCases {
+		config := *cfg
+
+		t.Run(
+			testCase.Name,
+			func(t *testing.T) {
+				testCase.ProxySettings(&config)
+				p := newFakeProxy(&config, &fakeAuthConfig{})
+				p.RunTests(t, testCase.ExecutionSettings)
+			},
+		)
+	}
 }
 
 func TestDiscoveryURL(t *testing.T) {
