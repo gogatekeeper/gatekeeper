@@ -27,10 +27,17 @@ import (
 func EmptyHandler(_ http.ResponseWriter, _ *http.Request) {}
 
 // HealthHandler is a health check handler for the service.
-func HealthHandler(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set(constant.VersionHeader, proxycore.GetVersion())
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte("OK\n"))
+func HealthHandler(
+	disableVersion bool,
+) func(wrt http.ResponseWriter, _ *http.Request) {
+	return func(wrt http.ResponseWriter, _ *http.Request) {
+		if !disableVersion {
+			wrt.Header().Set(constant.VersionHeader, proxycore.GetVersion())
+		}
+
+		wrt.WriteHeader(http.StatusOK)
+		_, _ = wrt.Write([]byte("OK\n"))
+	}
 }
 
 // DebugHandler is responsible for providing the pprof
