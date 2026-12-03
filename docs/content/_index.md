@@ -87,6 +87,8 @@ register-page: register.html.tmpl
 tls-cert:
 # the location of a server side private key for gatekeeper
 tls-private-key:
+# disables version reporting in health handler response header
+disable-version: false
 # first 100 msgs are logged
 log-sampling-initial: 100
 # after log-sampling-initial msgs logged, only this n-th message is logged

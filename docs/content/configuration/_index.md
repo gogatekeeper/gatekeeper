@@ -182,6 +182,7 @@ weight: 2
 |    \--enable-loa                             | enable level of authentication            | false |
 |    \--enable-store-ha                        | enable RedisCluster HA client             | false | PROXY_ENABLE_STORE_HA
 |    \--disable-all-logging                    | disables all logging to stdout and stderr | false | PROXY_DISABLE_ALL_LOGGING
+|	 \--disable-version                        | disable version reporting in health handler response header | false | PROXY_DISABLE_VERSION
 |    \--help, -h                               | show help
 |    \--version, -v                            | print the version
 |
