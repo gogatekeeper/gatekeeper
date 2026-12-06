@@ -34,4 +34,4 @@ currently being supported with security updates.
 
 ## Reporting a Vulnerability
 
-For security issues please email to pavol.ipoth@protonmail.com or direct message @p53 on discord
+For security issues please email to pavol.ipoth@protonmail.com or direct message on discord
