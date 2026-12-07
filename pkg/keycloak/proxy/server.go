@@ -314,11 +314,8 @@ func (r *OauthProxy) useDefaultStack(
 ) {
 	engine.NotFound(handlers.EmptyHandler)
 
-	if r.Config.EnableDefaultDeny || r.Config.EnableDefaultDenyStrict {
-		engine.Use(gmiddleware.MethodCheckMiddleware(r.Log))
-	} else {
-		engine.MethodNotAllowed(handlers.EmptyHandler)
-	}
+	engine.Use(gmiddleware.MethodCheckMiddleware(r.Log))
+	engine.MethodNotAllowed(handlers.EmptyHandler)
 
 	if r.Config.MaxHeaders > 0 {
 		engine.Use(gmiddleware.MaxHeadersMiddleware(r.Log, r.Config.MaxHeaders))
