@@ -2132,6 +2132,7 @@ func TestTLS(t *testing.T) {
 	}
 }
 
+//nolint:funlen
 func TestCustomHTTPMethod(t *testing.T) {
 	testCases := []struct {
 		Name              string
@@ -2313,6 +2314,84 @@ func TestCustomHTTPMethod(t *testing.T) {
 						Methods: []string{"PROPFIND"},
 					},
 				}
+			},
+			ExecutionSettings: []fakeRequest{
+				{
+					Method:        "XEWED",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+				{
+					Method:        "GeT",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+				{
+					Method:        "DeLeTE",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+			},
+		},
+		{
+			Name: "TestProtectionWithUnvalidRequestMethodWithoutDefaultDeny",
+			ProxySettings: func(c *config.Config) {
+				c.EnableDefaultDeny = false
+				c.EnableDefaultDenyStrict = false
+				c.Resources = []*core.Resource{
+					{
+						URL:     "/*",
+						Methods: []string{"GET"},
+					},
+				}
+			},
+			ExecutionSettings: []fakeRequest{
+				{
+					Method:        "XEWED",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+				{
+					Method:        "GeT",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+				{
+					Method:        "DeLeTE",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+			},
+		},
+		{
+			Name: "TestProtectionWithUnvalidRequestMethodWithDefaultDenyStrict",
+			ProxySettings: func(c *config.Config) {
+				c.EnableDefaultDeny = false
+				c.EnableDefaultDenyStrict = true
 			},
 			ExecutionSettings: []fakeRequest{
 				{
