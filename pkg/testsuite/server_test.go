@@ -2301,6 +2301,49 @@ func TestCustomHTTPMethod(t *testing.T) {
 				},
 			},
 		},
+		{
+			Name: "TestProtectionOnCustomHTTPWithUnvalidRequestMethodWithoutDefaultDeny",
+			ProxySettings: func(c *config.Config) {
+				c.EnableDefaultDeny = false
+				c.EnableDefaultDenyStrict = false
+				c.CustomHTTPMethods = []string{"PROPFIND"} // WebDav method
+				c.Resources = []*core.Resource{
+					{
+						URL:     "/webdav/*",
+						Methods: []string{"PROPFIND"},
+					},
+				}
+			},
+			ExecutionSettings: []fakeRequest{
+				{
+					Method:        "XEWED",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+				{
+					Method:        "GeT",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+				{
+					Method:        "DeLeTE",
+					URI:           "/webdav/test",
+					ExpectedProxy: false,
+					ExpectedCode:  http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+				},
+			},
+		},
 	}
 
 	for _, testCase := range testCases {
