@@ -2132,6 +2132,7 @@ func TestTLS(t *testing.T) {
 	}
 }
 
+//nolint:funlen
 func TestCustomHTTPMethod(t *testing.T) {
 	testCases := []struct {
 		Name              string
