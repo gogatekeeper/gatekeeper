@@ -59,7 +59,7 @@ func oauthAuthorizationHandler(
 	registerPage string,
 	cookManager *cookie.Manager,
 	newOAuth2Config func(redirectionURL string) *oauth2.Config,
-	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) string,
+	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) (string, error),
 	customSignInPage func(wrt http.ResponseWriter, authURL string),
 	customRegisterPage func(wrt http.ResponseWriter, authURL string),
 	allowedQueryParams map[string]string,
@@ -74,7 +74,12 @@ func oauthAuthorizationHandler(
 
 		scope.Logger.Debug("authorization handler")
 
-		conf := newOAuth2Config(getRedirectionURL(wrt, req))
+		redirectURL, err := getRedirectionURL(wrt, req)
+		if err != nil {
+			return
+		}
+
+		conf := newOAuth2Config(redirectURL)
 		// step: set the access type of the session
 		accessType := oauth2.AccessTypeOnline
 
@@ -196,7 +201,7 @@ func oauthCallbackHandler(
 	store storage.Storage,
 	compressTokenPool *utils.LimitedBufferPool,
 	newOAuth2Config func(redirectionURL string) *oauth2.Config,
-	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) string,
+	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) (string, error),
 	accessForbidden func(wrt http.ResponseWriter, req *http.Request) context.Context,
 	accessError func(wrt http.ResponseWriter, req *http.Request) context.Context,
 ) func(writer http.ResponseWriter, req *http.Request) {
@@ -470,7 +475,7 @@ func loginHandler(
 	httpClient *http.Client,
 	enableLoginHandler bool,
 	newOAuth2Config func(redirectionURL string) *oauth2.Config,
-	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) string,
+	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) (string, error),
 	enableEncryptedToken bool,
 	forceEncryptedCookie bool,
 	encryptionKey string,
@@ -520,7 +525,12 @@ func loginHandler(
 					apperrors.ErrMissingLoginCreds
 			}
 
-			conf := newOAuth2Config(getRedirectionURL(writer, req))
+			redirectURL, err := getRedirectionURL(writer, req)
+			if err != nil {
+				return http.StatusUnauthorized, err
+			}
+
+			conf := newOAuth2Config(redirectURL)
 			start := time.Now()
 
 			token, err := conf.PasswordCredentialsToken(ctx, username, password)

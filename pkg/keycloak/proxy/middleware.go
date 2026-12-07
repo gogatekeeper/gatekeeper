@@ -304,7 +304,7 @@ func levelOfAuthenticationMiddleware(
 	signInPage string,
 	cookManager *cookie.Manager,
 	newOAuth2Config func(redirectionURL string) *oauth2.Config,
-	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) string,
+	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) (string, error),
 	customSignInPage func(wrt http.ResponseWriter, authURL string),
 	resource *core.Resource,
 	accessForbidden func(wrt http.ResponseWriter, req *http.Request) context.Context,

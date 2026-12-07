@@ -24,6 +24,8 @@ var (
 	ErrFailedAuthzRequest             = errors.New("unexpected error occurred during authz request")
 	ErrSessionNotFound                = errors.New("authentication session not found in request")
 	ErrNoSessionStateFound            = errors.New("no session state found")
+	ErrStateParamMismatch             = errors.New("state param mismatch")
+	ErrCodeExchange                   = errors.New("problem exchanging code flow tokens")
 	ErrZeroLengthToken                = errors.New("token has zero length")
 	ErrInvalidSession                 = errors.New("invalid session identifier")
 	ErrRefreshTokenExpired            = errors.New("refresh token has expired")

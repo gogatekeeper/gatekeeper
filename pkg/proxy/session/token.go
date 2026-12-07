@@ -383,7 +383,7 @@ func GetCodeFlowTokens(
 	accessForbidden func(wrt http.ResponseWriter, req *http.Request) context.Context,
 	accessError func(wrt http.ResponseWriter, req *http.Request) context.Context,
 	newOAuth2Config func(redirectionURL string) *oauth2.Config,
-	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) string,
+	getRedirectionURL func(wrt http.ResponseWriter, req *http.Request) (string, error),
 ) (string, string, string, error) {
 	// step: ensure we have a authorization code
 	code := req.URL.Query().Get("code")
@@ -393,7 +393,13 @@ func GetCodeFlowTokens(
 		return "", "", "", apperrors.ErrMissingAuthCode
 	}
 
-	conf := newOAuth2Config(getRedirectionURL(writer, req))
+	redirectionURL, err := getRedirectionURL(writer, req)
+	if err != nil {
+		err := errors.Join(apperrors.ErrCodeExchange, err)
+		return "", "", "", err
+	}
+
+	conf := newOAuth2Config(redirectionURL)
 
 	var codeVerifier *http.Cookie
 
@@ -491,7 +497,8 @@ func GetRequestURIFromCookie(
 		scope.Logger.Warn(
 			"app did send a corrupted redirectURI in cookie: invalid base64url encoding",
 			zap.Error(err),
-			zap.String("encoded_value", unescapedValue))
+			zap.String("encoded_value", unescapedValue),
+		)
 	}
 
 	return string(decoded)

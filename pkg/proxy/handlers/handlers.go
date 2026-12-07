@@ -204,8 +204,8 @@ func GetRedirectionURL(
 	withOAuthURI func(string) string,
 	noState bool,
 	enableXForwardedHeaders bool,
-) func(wrt http.ResponseWriter, req *http.Request) string {
-	return func(wrt http.ResponseWriter, req *http.Request) string {
+) func(wrt http.ResponseWriter, req *http.Request) (string, error) {
+	return func(wrt http.ResponseWriter, req *http.Request) (string, error) {
 		var redirect string
 
 		switch redirectionURL {
@@ -247,11 +247,11 @@ func GetRedirectionURL(
 				logger.Error("state parameter mismatch")
 				wrt.WriteHeader(http.StatusForbidden)
 
-				return ""
+				return "", apperrors.ErrStateParamMismatch
 			}
 		}
 
-		return fmt.Sprintf("%s%s", redirect, withOAuthURI(constant.CallbackURL))
+		return fmt.Sprintf("%s%s", redirect, withOAuthURI(constant.CallbackURL)), nil
 	}
 }
 
