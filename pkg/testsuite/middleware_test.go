@@ -2546,7 +2546,10 @@ func TestHeaderPermissionsMiddleware(t *testing.T) {
 			},
 			ExecutionSettings: []fakeRequest{
 				{
-					URI:           "/with_headers",
+					URI: "/with_headers",
+					Headers: map[string]string{
+						constant.HeaderXForwardedMethod: "GET",
+					},
 					ExpectedProxy: false,
 					HasToken:      true,
 					ExpectedCode:  http.StatusForbidden,
@@ -2579,8 +2582,9 @@ func TestHeaderPermissionsMiddleware(t *testing.T) {
 					ExpectedProxy: false,
 					HasToken:      true,
 					Headers: map[string]string{
-						"x-test-header1": "validvalue",
-						"x-test-header2": "validvalue",
+						"x-test-header1":                "validvalue",
+						"x-test-header2":                "validvalue",
+						constant.HeaderXForwardedMethod: "GET",
 					},
 					ExpectedCode: http.StatusOK,
 					ExpectedContent: func(body string, _ int) {
@@ -3452,6 +3456,9 @@ func TestCustomHeadersHandlerNoProxyNoRedirects(t *testing.T) {
 			Request: fakeRequest{
 				URI:      FakeAuthAllURL,
 				HasToken: true,
+				Headers: map[string]string{
+					constant.HeaderXForwardedMethod: "GET",
+				},
 				TokenClaims: map[string]any{
 					"sub":                "test-subject",
 					"username":           "rohith",
@@ -3480,6 +3487,9 @@ func TestCustomHeadersHandlerNoProxyNoRedirects(t *testing.T) {
 			Request: fakeRequest{
 				URI:      FakeAuthAllURL,
 				HasToken: true,
+				Headers: map[string]string{
+					constant.HeaderXForwardedMethod: "GET",
+				},
 				TokenClaims: map[string]any{
 					"email":              "gambol99@gmail.com",
 					"name":               "Rohith Jayawardene",

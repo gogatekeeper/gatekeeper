@@ -660,7 +660,11 @@ var _ = Describe("UMA Code Flow, NOPROXY authorization with method scope", func(
 				constant.HeaderXForwardedHost:  strings.Split(proxyAddress, "//")[1],
 				constant.HeaderXForwardedURI:   umaMethodAllowedPath,
 			})
-			resp := codeFlowLogin(rClient, proxyAddress, http.StatusForbidden, testUser, testPass)
+
+			rClient.SetRedirectPolicy(resty.FlexibleRedirectPolicy(5))
+			resp, err := rClient.R().Get(proxyAddress)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(resp.StatusCode()).To(Equal(http.StatusNotImplemented))
 			Expect(resp.Header().Get(constant.AuthorizationHeader)).To(BeEmpty())
 		})
 	})

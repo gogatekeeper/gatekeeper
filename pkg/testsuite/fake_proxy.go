@@ -762,6 +762,7 @@ func makeTestCodeFlowLogin(location string, xforwarded bool) (*http.Response, []
 		if xforwarded {
 			req.Header.Add(constant.HeaderXForwardedHost, uri.Host)
 			req.Header.Add(constant.HeaderXForwardedProto, uri.Scheme)
+			req.Header.Add(constant.HeaderXForwardedMethod, req.Method)
 		}
 
 		if err != nil {
