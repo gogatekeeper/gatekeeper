@@ -1316,6 +1316,7 @@ func TestDefaultDenialStrict(t *testing.T) {
 	newFakeProxy(config, &fakeAuthConfig{}).RunTests(t, requests)
 }
 
+//nolint:funlen
 func TestNoProxy(t *testing.T) {
 	testCases := []struct {
 		Name              string
@@ -1342,7 +1343,10 @@ func TestNoProxy(t *testing.T) {
 			},
 			ExecutionSettings: []fakeRequest{
 				{
-					URI:           "/public/allowed",
+					URI: "/public/allowed",
+					Headers: map[string]string{
+						constant.HeaderXForwardedMethod: "GET",
+					},
 					ExpectedProxy: false,
 					ExpectedCode:  http.StatusOK,
 					ExpectedContent: func(body string, _ int) {
@@ -1371,7 +1375,10 @@ func TestNoProxy(t *testing.T) {
 			},
 			ExecutionSettings: []fakeRequest{
 				{
-					URI:           "/private",
+					URI: "/private",
+					Headers: map[string]string{
+						constant.HeaderXForwardedMethod: "GET",
+					},
 					ExpectedProxy: false,
 					ExpectedCode:  http.StatusUnauthorized,
 					ExpectedContent: func(body string, _ int) {
@@ -1409,8 +1416,9 @@ func TestNoProxy(t *testing.T) {
 					},
 					ExpectedLocation: "https://thiswillbereplaced/oauth",
 					Headers: map[string]string{
-						constant.HeaderXForwardedHost:  "thiswillbereplaced",
-						constant.HeaderXForwardedProto: "https",
+						constant.HeaderXForwardedHost:   "thiswillbereplaced",
+						constant.HeaderXForwardedProto:  "https",
+						constant.HeaderXForwardedMethod: "GET",
 					},
 				},
 			},
@@ -1437,8 +1445,11 @@ func TestNoProxy(t *testing.T) {
 				{
 					URI:           "/private",
 					ExpectedProxy: false,
-					Redirects:     true,
-					ExpectedCode:  http.StatusForbidden,
+					Headers: map[string]string{
+						constant.HeaderXForwardedMethod: "GET",
+					},
+					Redirects:    true,
+					ExpectedCode: http.StatusForbidden,
 					ExpectedContent: func(body string, _ int) {
 						assert.Empty(t, body)
 					},
@@ -1492,7 +1503,7 @@ func TestNoProxy(t *testing.T) {
 					ExpectedProxy:   false,
 					HasLogin:        true,
 					LoginXforwarded: true,
-					Redirects:       true,
+					Redirects:       false,
 					ExpectedCode:    http.StatusForbidden,
 					ExpectedContent: func(body string, _ int) {
 						assert.Empty(t, body)
@@ -1500,6 +1511,36 @@ func TestNoProxy(t *testing.T) {
 					Headers: map[string]string{
 						constant.HeaderXForwardedURI:    "/private",
 						constant.HeaderXForwardedMethod: "DELETE",
+					},
+				},
+				{
+					URI:             "/",
+					ExpectedProxy:   false,
+					HasLogin:        true,
+					LoginXforwarded: true,
+					Redirects:       false,
+					ExpectedCode:    http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+					Headers: map[string]string{
+						constant.HeaderXForwardedURI:    "/private",
+						constant.HeaderXForwardedMethod: "DeLete",
+					},
+				},
+				{
+					URI:             "/",
+					ExpectedProxy:   false,
+					HasLogin:        true,
+					LoginXforwarded: true,
+					Redirects:       false,
+					ExpectedCode:    http.StatusNotImplemented,
+					ExpectedContent: func(body string, _ int) {
+						assert.Empty(t, body)
+					},
+					Headers: map[string]string{
+						constant.HeaderXForwardedURI:    "/private",
+						constant.HeaderXForwardedMethod: "NONEXISTENTMETHOD",
 					},
 				},
 			},

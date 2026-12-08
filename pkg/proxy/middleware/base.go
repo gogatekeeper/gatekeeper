@@ -324,6 +324,26 @@ func MethodCheckMiddleware(logger *zap.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+func ForwardedMethodCheckMiddleware(logger *zap.Logger, oAuthURI string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		logger.Info("enabling forwarded method check middleware")
+
+		return http.HandlerFunc(func(wrt http.ResponseWriter, req *http.Request) {
+			if !strings.Contains(req.URL.Path, oAuthURI) {
+				forwardedMethod := req.Header.Get(constant.HeaderXForwardedMethod)
+				if !utils.IsValidHTTPMethod(forwardedMethod) {
+					logger.Warn("method not implemented ", zap.String("forwarded_method", forwardedMethod))
+					wrt.WriteHeader(http.StatusNotImplemented)
+
+					return
+				}
+			}
+
+			next.ServeHTTP(wrt, req)
+		})
+	}
+}
+
 // IdentityHeadersMiddleware is responsible for adding the authentication headers to upstream
 //
 //nolint:cyclop
@@ -573,7 +593,7 @@ func ForwardAuthMiddleware(logger *zap.Logger, oAuthURI string) func(http.Handle
 		logger.Info("enabling the forward-auth middleware")
 
 		return http.HandlerFunc(func(wrt http.ResponseWriter, req *http.Request) {
-			if !strings.Contains(req.URL.Path, oAuthURI) { // this condition is here only because of tests to work
+			if !strings.Contains(req.URL.Path, oAuthURI) {
 				if forwardedPath := req.Header.Get(constant.HeaderXForwardedURI); forwardedPath != "" {
 					req.URL.Path = forwardedPath
 					req.URL.RawPath = forwardedPath

@@ -355,6 +355,7 @@ func (r *OauthProxy) useDefaultStack(
 	))
 
 	if r.Config.NoProxy {
+		engine.Use(gmiddleware.ForwardedMethodCheckMiddleware(r.Log, r.Config.OAuthURI))
 		engine.Use(gmiddleware.ForwardAuthMiddleware(r.Log, r.Config.OAuthURI))
 	}
 
