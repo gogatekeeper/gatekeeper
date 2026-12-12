@@ -37,4 +37,11 @@ var (
 		},
 		[]string{"code", "method"},
 	)
+	WebsocketConnectionMetric = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "proxy_websocket_connection_stream",
+			Help: "Stream websocket connections by backend",
+		},
+		[]string{"upstream", "stream_direction"},
+	)
 )

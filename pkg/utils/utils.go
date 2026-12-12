@@ -224,6 +224,7 @@ func TransferBytes(src io.Reader, dest io.Writer, wg *sync.WaitGroup) (int64, er
 
 // TryUpdateConnection attempt to upgrade the connection to a http pdy stream.
 func TryUpdateConnection(
+	logger *zap.Logger,
 	req *http.Request,
 	writer http.ResponseWriter,
 	endpoint *url.URL,
@@ -278,8 +279,57 @@ func TryUpdateConnection(
 	numConnectionWorkers := 2
 	wGroup.Add(numConnectionWorkers)
 
-	go func() { _, _ = TransferBytes(server, client, &wGroup) }()
-	go func() { _, _ = TransferBytes(client, server, &wGroup) }()
+	go func() {
+		logger.Debug(
+			"opening stream from backend to client",
+			zap.String("backend_ip", server.RemoteAddr().String()),
+			zap.String("client_ip", client.RemoteAddr().String()),
+		)
+
+		metrics.WebsocketConnectionMetric.WithLabelValues(
+			"",
+			"backend_to_client",
+		).Inc()
+
+		_, err = TransferBytes(server, client, &wGroup)
+
+		metrics.WebsocketConnectionMetric.WithLabelValues(
+			"",
+			"backend_to_client",
+		).Dec()
+
+		logger.Debug(
+			"closing stream from backend to client",
+			zap.String("backend_ip", server.RemoteAddr().String()),
+			zap.String("client_ip", client.RemoteAddr().String()),
+		)
+	}()
+
+	go func() {
+		logger.Debug(
+			"opening stream from client to backend",
+			zap.String("backend_ip", server.RemoteAddr().String()),
+			zap.String("client_ip", client.RemoteAddr().String()),
+		)
+
+		metrics.WebsocketConnectionMetric.WithLabelValues(
+			server.RemoteAddr().String(),
+			"client_to_backend",
+		).Inc()
+
+		_, err = TransferBytes(client, server, &wGroup)
+
+		metrics.WebsocketConnectionMetric.WithLabelValues(
+			server.RemoteAddr().String(),
+			"client_to_backend",
+		).Dec()
+
+		logger.Debug(
+			"closing stream from client to backend",
+			zap.String("backend_ip", server.RemoteAddr().String()),
+			zap.String("client_ip", client.RemoteAddr().String()),
+		)
+	}()
 
 	wGroup.Wait()
 

@@ -16,12 +16,14 @@ import (
 	"github.com/gorilla/websocket"
 	. "github.com/onsi/ginkgo/v2" //nolint:revive //we want to use it for ginkgo
 	. "github.com/onsi/gomega"    //nolint:revive //we want to use it for gomega
+	"github.com/prometheus/common/expfmt"
+	"github.com/prometheus/common/model"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 	"golang.org/x/sync/errgroup"
 )
 
-var _ = Describe("NoRedirects Websocket login/logout", func() {
+var _ = Describe("NoRedirects Websocket login/logout", Ordered, func() {
 	var (
 		portNum      string
 		proxyAddress string
@@ -75,6 +77,7 @@ var _ = Describe("NoRedirects Websocket login/logout", func() {
 			"--openid-provider-retry-count=30",
 			"--enable-encrypted-token=false",
 			"--enable-pkce=false",
+			"--enable-metrics=true",
 			"--tls-cert=" + tlsCertificate,
 			"--tls-private-key=" + tlsPrivateKey,
 			"--upstream-ca=" + tlsCaCertificate,
@@ -105,6 +108,17 @@ var _ = Describe("NoRedirects Websocket login/logout", func() {
 					&tls.Config{RootCAs: caPool, MinVersion: tls.VersionTLS13},
 				).GetClient()
 				oidcLibCtx := context.WithValue(ctx, oauth2.HTTPClient, hClient)
+
+				parser := expfmt.NewTextParser(model.UTF8Validation)
+				resp, err := hClient.Get(proxyAddress + "/oauth/metrics")
+				Expect(err).NotTo(HaveOccurred())
+
+				metricsBody := resp.Body
+				metrics, err := parser.TextToMetricFamilies(metricsBody)
+				Expect(err).NotTo(HaveOccurred())
+
+				_, ok := metrics["proxy_websocket_connection_pstream_count"]
+				Expect(ok).NotTo(BeTrueBecause("there should be no websocket connections"))
 
 				respToken, err := conf.Token(oidcLibCtx)
 				Expect(err).NotTo(HaveOccurred())
@@ -143,13 +157,45 @@ var _ = Describe("NoRedirects Websocket login/logout", func() {
 				err = testErrGroup.Wait()
 				Expect(err).NotTo(HaveOccurred())
 
+				resp, err = hClient.Get(proxyAddress + "/oauth/metrics")
+				Expect(err).NotTo(HaveOccurred())
+
+				metricsBody = resp.Body
+				metrics, err = parser.TextToMetricFamilies(metricsBody)
+				Expect(err).NotTo(HaveOccurred())
+
+				for _, metric := range metrics["proxy_websocket_connection_stream"].GetMetric() {
+					val := metric.GetGauge().GetValue()
+					Expect(val).To(Equal(float64(1)))
+				}
+
+				wConn1, _, err := websocket.DefaultDialer.Dial(wSocketURL.String(), headers)
+				Expect(err).NotTo(HaveOccurred())
+
+				defer wConn1.Close()
+
+				resp, err = hClient.Get(proxyAddress + "/oauth/metrics")
+				Expect(err).NotTo(HaveOccurred())
+
+				metricsBody = resp.Body
+				metrics, err = parser.TextToMetricFamilies(metricsBody)
+				Expect(err).NotTo(HaveOccurred())
+
+				for _, metric := range metrics["proxy_websocket_connection_stream"].GetMetric() {
+					val := metric.GetGauge().GetValue()
+					Expect(val).To(Equal(float64(2)))
+				}
+
 				rClient = resty.New()
 				rClient.SetTLSClientConfig(&tls.Config{RootCAs: caPool, MinVersion: tls.VersionTLS13})
 
-				request := rClient.R().SetAuthToken(respToken.AccessToken)
-				resp, err := request.Get(proxyAddress + logoutURI)
+				respToken, err = conf.Token(oidcLibCtx)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+
+				request := rClient.R().SetAuthToken(respToken.AccessToken)
+				respL, errL := request.Get(proxyAddress + logoutURI)
+				Expect(errL).NotTo(HaveOccurred())
+				Expect(respL.StatusCode()).To(Equal(http.StatusOK))
 			},
 		)
 	})
@@ -190,6 +236,19 @@ var _ = Describe("NoRedirects Websocket login/logout", func() {
 				Expect(err).To(HaveOccurred())
 				Expect(wConn).To(BeNil())
 
+				// parser := expfmt.NewTextParser(model.UTF8Validation)
+				// resp, err := hClient.Get(proxyAddress + "/oauth/metrics")
+				// Expect(err).NotTo(HaveOccurred())
+
+				// metricsBody := resp.Body
+				// metrics, err := parser.TextToMetricFamilies(metricsBody)
+				// Expect(err).NotTo(HaveOccurred())
+
+				// for _, metric := range metrics["proxy_websocket_connection_stream"].GetMetric() {
+				// 	val := *metric.Gauge.Value
+				// 	Expect(val).To(Equal(float64(0)))
+				// }
+
 				// testing if normal http request after failed websocket handshake works properly, not missing
 				// headers
 				rClient = resty.New()
@@ -201,10 +260,10 @@ var _ = Describe("NoRedirects Websocket login/logout", func() {
 				request := rClient.SetRedirectPolicy(
 					resty.NoRedirectPolicy(),
 				).R().SetAuthToken(respToken.AccessToken)
-				resp, err := request.Get(proxyAddress)
+				respL, err := request.Get(proxyAddress)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
-				Expect(resp.Body()).To(ContainSubstring(constant.AuthorizationHeader))
+				Expect(respL.StatusCode()).To(Equal(http.StatusOK))
+				Expect(respL.Body()).To(ContainSubstring(constant.AuthorizationHeader))
 			},
 		)
 	})
@@ -270,6 +329,7 @@ var _ = Describe("Code Flow websocket login/logout", func() {
 			"--enable-register-handler=true",
 			"--enable-encrypted-token=false",
 			"--enable-pkce=false",
+			"--enable-metrics=true",
 			"--tls-cert=" + tlsCertificate,
 			"--tls-private-key=" + tlsPrivateKey,
 			"--upstream-ca=" + tlsCaCertificate,
@@ -292,6 +352,7 @@ var _ = Describe("Code Flow websocket login/logout", func() {
 
 				rClient := resty.New()
 				rClient.SetTLSClientConfig(&tls.Config{RootCAs: caPool, MinVersion: tls.VersionTLS13})
+				// hClient := rClient.GetClient()
 				resp := codeFlowLogin(rClient, proxyAddress, http.StatusOK, testUser, testPass)
 				Expect(resp.Header().Get("Proxy-Accepted")).To(Equal("true"))
 
@@ -342,6 +403,19 @@ var _ = Describe("Code Flow websocket login/logout", func() {
 
 				err = wConn.WriteMessage(websocket.TextMessage, []byte(constant.Author))
 				Expect(err).NotTo(HaveOccurred())
+
+				// parser := expfmt.NewTextParser(model.UTF8Validation)
+				// respM, err := hClient.Get(proxyAddress + "/oauth/metrics")
+				// Expect(err).NotTo(HaveOccurred())
+
+				// metricsBody := respM.Body
+				// metrics, err := parser.TextToMetricFamilies(metricsBody)
+				// Expect(err).NotTo(HaveOccurred())
+
+				// for _, metric := range metrics["proxy_websocket_connection_stream"].GetMetric() {
+				// 	val := *metric.Gauge.Value
+				// 	Expect(val).To(Equal(float64(1)))
+				// }
 
 				err = testErrGroup.Wait()
 				Expect(err).NotTo(HaveOccurred())

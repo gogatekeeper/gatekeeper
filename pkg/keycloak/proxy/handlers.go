@@ -76,6 +76,7 @@ func oauthAuthorizationHandler(
 
 		redirectURL, err := getRedirectionURL(wrt, req)
 		if err != nil {
+			logger.Error(err.Error())
 			return
 		}
 
@@ -527,6 +528,7 @@ func loginHandler(
 
 			redirectURL, err := getRedirectionURL(writer, req)
 			if err != nil {
+				logger.Error(err.Error())
 				return http.StatusUnauthorized, err
 			}
 

@@ -88,6 +88,7 @@ func init() {
 	prometheus.MustRegister(metrics.OauthLatencyMetric)
 	prometheus.MustRegister(metrics.OauthTokensMetric)
 	prometheus.MustRegister(metrics.StatusMetric)
+	prometheus.MustRegister(metrics.WebsocketConnectionMetric)
 }
 
 // NewProxy create's a new proxy from configuration

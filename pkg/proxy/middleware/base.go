@@ -560,7 +560,7 @@ func ProxyMiddleware(
 
 				tlsConfig := upstreamProxy.Tr.TLSClientConfig
 
-				err := utils.TryUpdateConnection(req, wrt, endpoint, tlsConfig)
+				err := utils.TryUpdateConnection(logger, req, wrt, endpoint, tlsConfig)
 				if err != nil {
 					logger.Error("failed to upgrade connection", zap.Error(err))
 
