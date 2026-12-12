@@ -51,30 +51,30 @@ func (f *FakeUpstreamService) ServeHTTP(wrt http.ResponseWriter, req *http.Reque
 			return
 		}
 
-		defer wsock.Close()
+		for {
+			_, message, err := wsock.ReadMessage()
+			if err != nil {
+				wrt.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 
-		_, message, err := wsock.ReadMessage()
-		if err != nil {
-			wrt.WriteHeader(http.StatusInternalServerError)
-			return
-		}
+			content, err := json.Marshal(&FakeUpstreamResponse{
+				URI:     req.RequestURI,
+				Method:  req.Method,
+				Address: req.RemoteAddr,
+				Headers: req.Header,
+				Body:    string(message),
+			})
+			if err != nil {
+				wrt.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 
-		content, err := json.Marshal(&FakeUpstreamResponse{
-			URI:     req.RequestURI,
-			Method:  req.Method,
-			Address: req.RemoteAddr,
-			Headers: req.Header,
-			Body:    string(message),
-		})
-		if err != nil {
-			wrt.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-
-		err = wsock.WriteMessage(websocket.BinaryMessage, content)
-		if err != nil {
-			wrt.WriteHeader(http.StatusInternalServerError)
-			return
+			err = wsock.WriteMessage(websocket.BinaryMessage, content)
+			if err != nil {
+				wrt.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 		}
 	default:
 		reqBody, err := io.ReadAll(req.Body)
