@@ -81,6 +81,7 @@ var _ = Describe("NoRedirects Websocket login/logout", Ordered, func() {
 			"--tls-cert=" + tlsCertificate,
 			"--tls-private-key=" + tlsPrivateKey,
 			"--upstream-ca=" + tlsCaCertificate,
+			"--verbose=true",
 		}
 
 		osArgs := make([]string, 0, 1+len(proxyArgs))
@@ -172,7 +173,25 @@ var _ = Describe("NoRedirects Websocket login/logout", Ordered, func() {
 				wConn1, _, err := websocket.DefaultDialer.Dial(wSocketURL.String(), headers)
 				Expect(err).NotTo(HaveOccurred())
 
-				defer wConn1.Close()
+				testErrGroup, _ = errgroup.WithContext(context.Background())
+				testErrGroup.Go(func() error {
+					_, message, err := wConn1.ReadMessage()
+					if err != nil {
+						return err
+					}
+
+					if !bytes.Contains(message, []byte(constant.Author)) {
+						return messageNotPresent
+					}
+
+					return nil
+				})
+
+				err = wConn1.WriteMessage(websocket.TextMessage, []byte(constant.Author))
+				Expect(err).NotTo(HaveOccurred())
+
+				err = testErrGroup.Wait()
+				Expect(err).NotTo(HaveOccurred())
 
 				resp, err = hClient.Get(proxyAddress + "/oauth/metrics")
 				Expect(err).NotTo(HaveOccurred())
@@ -186,11 +205,64 @@ var _ = Describe("NoRedirects Websocket login/logout", Ordered, func() {
 					Expect(val).To(Equal(float64(2)))
 				}
 
-				rClient = resty.New()
-				rClient.SetTLSClientConfig(&tls.Config{RootCAs: caPool, MinVersion: tls.VersionTLS13})
-
 				respToken, err = conf.Token(oidcLibCtx)
 				Expect(err).NotTo(HaveOccurred())
+
+				headers.Set("Cookie", "kc-access="+respToken.AccessToken)
+				headers.Add("Websocketclosebackend", "true")
+
+				wConn2, _, err := websocket.DefaultDialer.Dial(wSocketURL.String(), headers)
+				Expect(err).NotTo(HaveOccurred())
+
+				testErrGroup, _ = errgroup.WithContext(context.Background())
+				testErrGroup.Go(func() error {
+					_, message, err := wConn2.ReadMessage()
+					if err != nil {
+						return err
+					}
+
+					if !bytes.Contains(message, []byte(constant.Author)) {
+						return messageNotPresent
+					}
+
+					return nil
+				})
+
+				err = wConn2.WriteMessage(websocket.TextMessage, []byte(constant.Author))
+				Expect(err).NotTo(HaveOccurred())
+
+				err = testErrGroup.Wait()
+				Expect(err).NotTo(HaveOccurred())
+
+				resp, err = hClient.Get(proxyAddress + "/oauth/metrics")
+				Expect(err).NotTo(HaveOccurred())
+
+				metricsBody = resp.Body
+				metrics, err = parser.TextToMetricFamilies(metricsBody)
+				Expect(err).NotTo(HaveOccurred())
+
+				for _, metric := range metrics["proxy_websocket_connection_stream"].GetMetric() {
+					val := metric.GetGauge().GetValue()
+					Expect(val).To(Equal(float64(2)))
+				}
+
+				wConn.Close()
+				wConn1.Close()
+
+				resp, err = hClient.Get(proxyAddress + "/oauth/metrics")
+				Expect(err).NotTo(HaveOccurred())
+
+				metricsBody = resp.Body
+				metrics, err = parser.TextToMetricFamilies(metricsBody)
+				Expect(err).NotTo(HaveOccurred())
+
+				for _, metric := range metrics["proxy_websocket_connection_stream"].GetMetric() {
+					val := metric.GetGauge().GetValue()
+					Expect(val).To(Equal(float64(0)))
+				}
+
+				rClient = resty.New()
+				rClient.SetTLSClientConfig(&tls.Config{RootCAs: caPool, MinVersion: tls.VersionTLS13})
 
 				request := rClient.R().SetAuthToken(respToken.AccessToken)
 				respL, errL := request.Get(proxyAddress + logoutURI)
