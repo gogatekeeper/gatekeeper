@@ -52,6 +52,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"golang.org/x/oauth2"
+	"golang.org/x/sync/errgroup"
 )
 
 //nolint:gochecknoglobals
@@ -217,12 +218,13 @@ func IsUpgradedConnection(req *http.Request) bool {
 }
 
 // TransferBytes transfers bytes between the sink and source.
-func TransferBytes(src io.Reader, dest io.Writer, wg *sync.WaitGroup) (int64, error) {
-	defer wg.Done()
+func TransferBytes(src io.Reader, dest io.Writer) (int64, error) {
 	return io.Copy(dest, src)
 }
 
 // TryUpdateConnection attempt to upgrade the connection to a http pdy stream.
+//
+//nolint:cyclop
 func TryUpdateConnection(
 	logger *zap.Logger,
 	req *http.Request,
@@ -274,12 +276,9 @@ func TryUpdateConnection(
 		return apperrors.ErrConnectionUpgrade
 	}
 
-	var wGroup sync.WaitGroup
+	errGroup, ctx := errgroup.WithContext(context.Background())
 
-	numConnectionWorkers := 2
-	wGroup.Add(numConnectionWorkers)
-
-	go func() {
+	errGroup.Go(func() error {
 		logger.Debug(
 			"opening stream from backend to client",
 			zap.String("backend_ip", server.RemoteAddr().String()),
@@ -291,7 +290,10 @@ func TryUpdateConnection(
 			"backend_to_client",
 		).Inc()
 
-		_, err = TransferBytes(server, client, &wGroup)
+		_, err = TransferBytes(server, client)
+		if err != nil {
+			logger.Error(apperrors.ErrBackendToClientStream.Error(), zap.Error(err))
+		}
 
 		metrics.WebsocketConnectionMetric.WithLabelValues(
 			"",
@@ -299,13 +301,25 @@ func TryUpdateConnection(
 		).Dec()
 
 		logger.Debug(
-			"closing stream from backend to client",
+			"closing stream routine from backend to client",
 			zap.String("backend_ip", server.RemoteAddr().String()),
 			zap.String("client_ip", client.RemoteAddr().String()),
 		)
-	}()
 
-	go func() {
+		err := server.Close()
+		if err != nil && !errors.Is(err, net.ErrClosed) {
+			logger.Error("problem closing backend", zap.Error(err))
+		}
+
+		err = client.Close()
+		if err != nil && !errors.Is(err, net.ErrClosed) {
+			logger.Error("problem closing client", zap.Error(err))
+		}
+
+		return err
+	})
+
+	errGroup.Go(func() error {
 		logger.Debug(
 			"opening stream from client to backend",
 			zap.String("backend_ip", server.RemoteAddr().String()),
@@ -317,7 +331,10 @@ func TryUpdateConnection(
 			"client_to_backend",
 		).Inc()
 
-		_, err = TransferBytes(client, server, &wGroup)
+		_, err = TransferBytes(client, server)
+		if err != nil {
+			logger.Error(apperrors.ErrClientToBackendStream.Error(), zap.Error(err))
+		}
 
 		metrics.WebsocketConnectionMetric.WithLabelValues(
 			server.RemoteAddr().String(),
@@ -325,13 +342,25 @@ func TryUpdateConnection(
 		).Dec()
 
 		logger.Debug(
-			"closing stream from client to backend",
+			"closing stream routine from client to backend",
 			zap.String("backend_ip", server.RemoteAddr().String()),
 			zap.String("client_ip", client.RemoteAddr().String()),
 		)
-	}()
 
-	wGroup.Wait()
+		err := server.Close()
+		if err != nil && !errors.Is(err, net.ErrClosed) {
+			logger.Error("problem closing backend", zap.Error(err))
+		}
+
+		err = client.Close()
+		if err != nil && !errors.Is(err, net.ErrClosed) {
+			logger.Error("problem closing client", zap.Error(err))
+		}
+
+		return err
+	})
+
+	<-ctx.Done()
 
 	return nil
 }

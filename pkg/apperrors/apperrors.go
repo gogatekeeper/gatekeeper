@@ -116,7 +116,9 @@ var (
 	ErrCompressIDToken      = errors.New("problem compressing id token")
 	ErrCompressRefreshToken = errors.New("problem compressing refresh token")
 
-	ErrConnectionUpgrade = errors.New("connection upgrade failed")
+	ErrConnectionUpgrade     = errors.New("connection upgrade failed")
+	ErrBackendToClientStream = errors.New("backend to client stream failure")
+	ErrClientToBackendStream = errors.New("client to backend stream failure")
 
 	ErrParseContentLength              = errors.New("failed to parse content-length header")
 	ErrEmptyContentLengthAndTransferer = errors.New("both content-length and transfer-encoding are empty")

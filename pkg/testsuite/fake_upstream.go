@@ -30,14 +30,17 @@ type FakeUpstreamService struct{}
 func (f *FakeUpstreamService) ServeHTTP(wrt http.ResponseWriter, req *http.Request) {
 	upgrade := strings.ToLower(req.Header.Get(constant.HeaderUpgrade))
 	websocketFail := strings.ToLower(req.Header.Get("Websocketfail"))
+	websocketCloseBackend := strings.ToLower(req.Header.Get("Websocketclosebackend"))
+
+	const headerTrue = "true"
 
 	switch {
-	case websocketFail == "true":
+	case websocketFail == headerTrue:
 		wrt.WriteHeader(http.StatusOK)
 		return
 	case upgrade == "websocket":
 		var headers http.Header = map[string][]string{}
-		headers.Add(TestProxyAccepted, "true")
+		headers.Add(TestProxyAccepted, headerTrue)
 
 		upgrader := websocket.Upgrader{
 			CheckOrigin: func(_ *http.Request) bool {
@@ -75,6 +78,11 @@ func (f *FakeUpstreamService) ServeHTTP(wrt http.ResponseWriter, req *http.Reque
 				wrt.WriteHeader(http.StatusInternalServerError)
 				return
 			}
+
+			if websocketCloseBackend == headerTrue {
+				wsock.Close()
+				break
+			}
 		}
 	default:
 		reqBody, err := io.ReadAll(req.Body)
@@ -98,7 +106,7 @@ func (f *FakeUpstreamService) ServeHTTP(wrt http.ResponseWriter, req *http.Reque
 			<-time.After(time.Duration(delay) * time.Second)
 		}
 
-		wrt.Header().Set(TestProxyAccepted, "true")
+		wrt.Header().Set(TestProxyAccepted, headerTrue)
 		wrt.Header().Set(constant.HeaderContentType, "application/json")
 		wrt.Header().Add("Set-Cookie", "test-cookie=test_value")
 
