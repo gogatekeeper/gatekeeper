@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -238,6 +239,7 @@ var _ = Describe("Code Flow login/logout", func() {
 			"--tls-cert=" + tlsCertificate,
 			"--tls-private-key=" + tlsPrivateKey,
 			"--upstream-ca=" + tlsCaCertificate,
+			"--verbose=true",
 		}
 
 		osArgs := make([]string, 0, 1+len(proxyArgs))
@@ -479,6 +481,213 @@ var _ = Describe("Code Flow login/logout", func() {
 				body = resp.Body()
 				Expect(strings.Contains(string(body), anyURI)).To(BeTrue())
 				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+
+				resp, err = rClient.R().Get(proxyAddress + logoutURI)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+
+				rClient.SetRedirectPolicy(resty.NoRedirectPolicy())
+				resp, _ = rClient.R().Get(proxyAddress)
+				Expect(resp.StatusCode()).To(Equal(http.StatusSeeOther))
+			},
+		)
+	})
+
+	When("Performing login and refresh, changing access token length and chunks", func() {
+		It(
+			"should login with user/password and logout successfully",
+			Label("code_flow"),
+			Label("access_token_chunks"),
+			func(_ context.Context) {
+				var err error
+
+				tokResp := &models.TokenResponse{}
+
+				kClient := resty.New()
+				kClient.SetTLSClientConfig(&tls.Config{InsecureSkipVerify: true}) //nolint:gosec
+				kClient.SetRedirectPolicy(resty.NoRedirectPolicy())
+				kClient.FormData.Add("username", adminUser)
+				kClient.FormData.Add("password", adminPass)
+				kClient.FormData.Add("client_id", adminClient)
+				kClient.FormData.Add("grant_type", "password")
+
+				resp, err := kClient.R().Post(adminTokenURI)
+				Expect(err).NotTo(HaveOccurred())
+
+				body := resp.Body()
+				err = json.Unmarshal(body, tokResp)
+				Expect(err).NotTo(HaveOccurred())
+
+				chunkUser := "bob"
+				chunkPass := "tempPassword456"
+				user := &KUser{
+					Username:      chunkUser,
+					Email:         "bob@example.com",
+					EmailVerified: true,
+					Enabled:       true,
+					FirstName:     "Bob",
+					LastName:      "Smith",
+					Credentials: []KCreds{
+						{
+							Type:      "password",
+							Value:     chunkPass,
+							Temporary: false,
+						},
+					},
+				}
+
+				kClient = resty.New()
+				kClient.SetTLSClientConfig(&tls.Config{InsecureSkipVerify: true}) //nolint:gosec
+				kClient.SetRedirectPolicy(resty.NoRedirectPolicy())
+				kResp, kErr := kClient.R().
+					ForceContentType("application/json").
+					SetAuthToken(tokResp.AccessToken).
+					SetBody(user).
+					Post(usersIdpURI)
+				Expect(kErr).NotTo(HaveOccurred())
+				Expect(kResp.StatusCode()).To(BeElementOf(http.StatusCreated, http.StatusConflict))
+
+				userInfo := make([]*KUser, 0)
+				kResp, kErr = kClient.R().
+					ForceContentType("application/json").
+					SetAuthToken(tokResp.AccessToken).
+					SetResult(&userInfo).
+					Get(usersIdpURI + "?username=" + chunkUser)
+				Expect(kResp.StatusCode()).To(Equal(http.StatusOK))
+				Expect(kErr).NotTo(HaveOccurred())
+
+				type KGroup struct {
+					ID string `json:"id"`
+				}
+
+				userID := userInfo[0].ID
+				groupInfo := make([]*KGroup, 0)
+				groups := make([]string, 0, 100)
+
+				groupNameBase := "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+				for idx := range 100 {
+					groupName := fmt.Sprintf("%s%d", groupNameBase, idx)
+
+					kResp, kErr := kClient.R().
+						ForceContentType("application/json").
+						SetAuthToken(tokResp.AccessToken).
+						SetBody(map[string]string{"name": groupName}).
+						Post(groupsIdpURI)
+					Expect(kErr).NotTo(HaveOccurred())
+					Expect(kResp.StatusCode()).To(BeElementOf(http.StatusCreated, http.StatusConflict))
+
+					kResp, kErr = kClient.R().
+						ForceContentType("application/json").
+						SetAuthToken(tokResp.AccessToken).
+						SetResult(&groupInfo).
+						Get(groupsIdpURI + "?search=" + groupName)
+					Expect(kErr).NotTo(HaveOccurred())
+					Expect(kResp.StatusCode()).To(Equal(http.StatusOK))
+
+					groups = append(groups, groupInfo[0].ID)
+				}
+
+				for _, groupID := range groups {
+					kResp, kErr = kClient.R().
+						ForceContentType("application/json").
+						SetAuthToken(tokResp.AccessToken).
+						Put(usersIdpURI + fmt.Sprintf("/%s/groups/%s", userID, groupID))
+					Expect(kErr).NotTo(HaveOccurred())
+					Expect(kResp.StatusCode()).To(Equal(http.StatusNoContent))
+				}
+
+				rClient := resty.New()
+				rClient.SetTLSClientConfig(&tls.Config{RootCAs: caPool, MinVersion: tls.VersionTLS13})
+				resp = codeFlowLogin(rClient, proxyAddress, http.StatusOK, chunkUser, chunkPass)
+				Expect(resp.Header().Get("Proxy-Accepted")).To(Equal("true"))
+				body = resp.Body()
+				Expect(strings.Contains(string(body), postLoginRedirectPath)).To(BeTrue())
+
+				jarURI, err := url.Parse(proxyAddress)
+				Expect(err).NotTo(HaveOccurred())
+
+				cookiesLogin := rClient.GetClient().Jar.Cookies(jarURI)
+				accessChunks := 0
+
+				for _, cook := range cookiesLogin {
+					if strings.Contains(cook.Name, constant.AccessCookie) {
+						accessChunks++
+					}
+				}
+
+				Expect(accessChunks).To(Equal(2))
+
+				time.Sleep(testAccessTokenExp)
+
+				resp, err = rClient.R().Get(proxyAddress + anyURI)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.Header().Get("Proxy-Accepted")).To(Equal("true"))
+				body = resp.Body()
+				Expect(strings.Contains(string(body), anyURI)).To(BeTrue())
+				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+				Expect(err).NotTo(HaveOccurred())
+
+				for _, groupID := range groups {
+					kResp, kErr = kClient.R().
+						ForceContentType("application/json").
+						SetAuthToken(tokResp.AccessToken).
+						Delete(usersIdpURI + fmt.Sprintf("/%s/groups/%s", userID, groupID))
+					Expect(kErr).NotTo(HaveOccurred())
+					Expect(kResp.StatusCode()).To(Equal(http.StatusNoContent))
+				}
+
+				time.Sleep(testAccessTokenExp)
+
+				resp, err = rClient.R().Get(proxyAddress + anyURI)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.Header().Get("Proxy-Accepted")).To(Equal("true"))
+				body = resp.Body()
+
+				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+				Expect(strings.Contains(string(body), anyURI)).To(BeTrue())
+				Expect(body).To(ContainSubstring(`"X-Auth-Email-Verified":["true"]`))
+				Expect(body).To(ContainSubstring(`"X-Auth-Email":["bob@example.com"]`))
+
+				resp, err = rClient.R().Get(proxyAddress + anyURI)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.Header().Get("Proxy-Accepted")).To(Equal("true"))
+				body = resp.Body()
+
+				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+				Expect(strings.Contains(string(body), anyURI)).To(BeTrue())
+				Expect(body).To(ContainSubstring(`"X-Auth-Email-Verified":["true"]`))
+				Expect(body).To(ContainSubstring(`"X-Auth-Email":["bob@example.com"]`))
+
+				for _, groupID := range groups {
+					kResp, kErr = kClient.R().
+						ForceContentType("application/json").
+						SetAuthToken(tokResp.AccessToken).
+						Put(usersIdpURI + fmt.Sprintf("/%s/groups/%s", userID, groupID))
+					Expect(kErr).NotTo(HaveOccurred())
+					Expect(kResp.StatusCode()).To(Equal(http.StatusNoContent))
+				}
+
+				time.Sleep(testAccessTokenExp)
+
+				resp, err = rClient.R().Get(proxyAddress + anyURI)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.Header().Get("Proxy-Accepted")).To(Equal("true"))
+				body = resp.Body()
+
+				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+				Expect(strings.Contains(string(body), anyURI)).To(BeTrue())
+				Expect(body).To(ContainSubstring(`"X-Auth-Email-Verified":["true"]`))
+				Expect(body).To(ContainSubstring(`"X-Auth-Email":["bob@example.com"]`))
+
+				resp, err = rClient.R().Get(proxyAddress + anyURI)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.Header().Get("Proxy-Accepted")).To(Equal("true"))
+				body = resp.Body()
+
+				Expect(resp.StatusCode()).To(Equal(http.StatusOK))
+				Expect(strings.Contains(string(body), anyURI)).To(BeTrue())
+				Expect(body).To(ContainSubstring(`"X-Auth-Email-Verified":["true"]`))
+				Expect(body).To(ContainSubstring(`"X-Auth-Email":["bob@example.com"]`))
 
 				resp, err = rClient.R().Get(proxyAddress + logoutURI)
 				Expect(err).NotTo(HaveOccurred())

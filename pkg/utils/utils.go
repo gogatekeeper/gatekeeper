@@ -770,7 +770,7 @@ func VerifyOIDCTokens(
 
 	_, ok := errors.AsType[*oidc3.TokenExpiredError](idErr)
 	if idErr != nil && !ok {
-		return nil, nil, errors.Join(apperrors.ErrVerifyIDToken, err)
+		return nil, nil, errors.Join(apperrors.ErrVerifyIDToken, idErr)
 	}
 
 	// check https://openid.net/specs/openid-connect-core-1_0.html#ImplicitIDToken - at_hash
