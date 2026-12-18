@@ -511,7 +511,8 @@ data:
             "role_list",
             "profile",
             "roles",
-            "email"
+            "email",
+            "gggroup"
           ],
           "optionalClientScopes": [
             "address",
@@ -973,6 +974,38 @@ data:
         }
       ],
       "clientScopes": [
+          {
+            "id": "ee265b0f-2be9-4f7d-80f0-2452c047e950",
+            "name": "gggroup",
+            "description": "",
+            "protocol": "openid-connect",
+            "attributes": {
+              "include.in.token.scope": "true",
+              "display.on.consent.screen": "true",
+              "always.display.consent": "false",
+              "is.parameterized.scope": "false",
+              "include.in.openid.provider.metadata": "true"
+            },
+            "protocolMappers": [
+              {
+                "id": "d684ca9d-95f7-446e-84c0-ac086bc0e58e",
+                "name": "mygroup",
+                "protocol": "openid-connect",
+                "protocolMapper": "oidc-group-membership-mapper",
+                "consentRequired": false,
+                "config": {
+                  "full.path": "true",
+                  "introspection.token.claim": "true",
+                  "userinfo.token.claim": "true",
+                  "multivalued": "true",
+                  "id.token.claim": "true",
+                  "lightweight.claim": "false",
+                  "access.token.claim": "true",
+                  "claim.name": "groups"
+                }
+              }
+            ]
+        },
         {
           "id": "96698009-108e-412b-be85-10fd4a0b09e8",
           "name": "acr",
@@ -1552,7 +1585,8 @@ data:
         "email",
         "web-origins",
         "roles",
-        "role_list"
+        "role_list",
+        "gggroup"
       ],
       "defaultOptionalClientScopes": [
         "phone",

@@ -310,6 +310,7 @@ func (cm *Manager) dropCookieWithChunks(
 	duration time.Duration,
 ) {
 	maxCookieChunkLength := cm.GetMaxCookieChunkLength(req, name)
+	lastIndex := 0
 
 	if len(value) <= maxCookieChunkLength {
 		cm.DropCookie(wrt, name, value, duration)
@@ -320,12 +321,33 @@ func (cm *Manager) dropCookieWithChunks(
 		for idx := maxCookieChunkLength; idx < len(value); idx += maxCookieChunkLength {
 			end := min(idx+maxCookieChunkLength, len(value))
 
+			lastIndex = idx / maxCookieChunkLength
 			cm.DropCookie(
 				wrt,
-				name+"-"+strconv.Itoa(idx/maxCookieChunkLength),
+				name+"-"+strconv.Itoa(lastIndex),
 				value[idx:end],
 				duration,
 			)
 		}
+	}
+
+	lastIndex++
+
+	for {
+		_, err := req.Cookie(
+			name + "-" + strconv.Itoa(lastIndex),
+		)
+		if err == nil {
+			cm.DropCookie(
+				wrt,
+				name+"-"+strconv.Itoa(lastIndex),
+				"",
+				constant.InvalidCookieDuration,
+			)
+		} else {
+			break
+		}
+
+		lastIndex++
 	}
 }

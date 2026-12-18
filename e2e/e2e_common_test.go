@@ -95,6 +95,13 @@ const (
 	umaCookieName           = "TESTUMACOOKIE"
 	testExternalURI         = "google.com"
 	idpRealmURI             = idpURI + "/realms/" + testRealm
+	usersIdpURI             = idpURI + "/admin/realms/" + testRealm + "/users"
+	groupsIdpURI            = idpURI + "/admin/realms/" + testRealm + "/groups"
+	adminTokenURI           = idpURI + "/realms/master/protocol/openid-connect/token"
+	adminUser               = "admin"
+	adminPass               = "admin"
+	adminClient             = "admin-cli"
+
 	//nolint:gosec
 	fakePrivateKey = `
 -----BEGIN EC PRIVATE KEY-----
@@ -150,6 +157,23 @@ LRGLvCtLWwvWERcY3iyNiRKUmYjUwS0PLQ==
 -----END EC PRIVATE KEY-----
 `
 )
+
+type KCreds struct {
+	Type      string `json:"type,omitempty"`
+	Value     string `json:"value,omitempty"`
+	Temporary bool   `json:"temporary,omitempty"`
+}
+
+type KUser struct {
+	ID            string   `json:"id,omitempty"`
+	Username      string   `json:"username,omitempty"`
+	Email         string   `json:"email,omitempty"`
+	EmailVerified bool     `json:"emailVerified,omitempty"`
+	Enabled       bool     `json:"enabled,omitempty"`
+	FirstName     string   `json:"firstName,omitempty"`
+	LastName      string   `json:"lastName,omitempty"`
+	Credentials   []KCreds `json:"credentials,omitempty"`
+}
 
 func generateRandomPort() (string, error) {
 	var (
