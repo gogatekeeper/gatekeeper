@@ -234,6 +234,7 @@ func oauthCallbackHandler(
 			getRedirectionURL,
 		)
 		if err != nil {
+			scope.Logger.Error(err.Error())
 			return
 		}
 

@@ -25,6 +25,8 @@ var (
 	ErrSessionNotFound                = errors.New("authentication session not found in request")
 	ErrNoSessionStateFound            = errors.New("no session state found")
 	ErrStateParamMismatch             = errors.New("state param mismatch")
+	ErrStateParamCookieMissing        = errors.New("state param cookie missing")
+	ErrStateParamCookieEmpty          = errors.New("state param cookie empty")
 	ErrCodeExchange                   = errors.New("problem exchanging code flow tokens")
 	ErrZeroLengthToken                = errors.New("token has zero length")
 	ErrInvalidSession                 = errors.New("invalid session identifier")
