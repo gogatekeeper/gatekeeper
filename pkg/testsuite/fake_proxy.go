@@ -682,6 +682,8 @@ func newFakeKeycloakConfig() *config.Config {
 		CookieAccessName:            constant.AccessCookie,
 		CookieRefreshName:           constant.RefreshCookie,
 		CookieIDTokenName:           constant.IDTokenCookie,
+		CookieOAuthStateName:        constant.RequestStateCookie,
+		CookieRequestURIName:        constant.RequestURICookie,
 		DisableAllLogging:           true,
 		EnablePKCE:                  false,
 		EnableJSONLogging:           false,
@@ -769,11 +771,6 @@ func makeTestCodeFlowLogin(location string, xforwarded bool) (*http.Response, []
 			return nil, nil, err
 		}
 
-		if resp != nil {
-			cookies := resp.Cookies()
-			flowCookies = append(flowCookies, cookies...)
-		}
-
 		// step: make the request
 		transport := &http.Transport{
 			TLSClientConfig: &tls.Config{
@@ -789,6 +786,11 @@ func makeTestCodeFlowLogin(location string, xforwarded bool) (*http.Response, []
 
 		if resp.StatusCode != http.StatusSeeOther {
 			return nil, nil, fmt.Errorf("no redirection found in resp, status code %d", resp.StatusCode)
+		}
+
+		if resp != nil {
+			cookies := resp.Cookies()
+			flowCookies = append(flowCookies, cookies...)
 		}
 
 		location = resp.Header.Get("Location")

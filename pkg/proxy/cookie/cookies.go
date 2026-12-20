@@ -195,6 +195,12 @@ func (cm *Manager) DropStateParameterCookie(req *http.Request, wrt http.Response
 	return uuid.String()
 }
 
+// DropRequestURICookie sets a request uri parameter cookie into the response.
+func (cm *Manager) DropRequestURICookie(wrt http.ResponseWriter, requestURI string) {
+	encRequestURI := base64.StdEncoding.EncodeToString([]byte(requestURI))
+	cm.DropCookie(wrt, cm.CookieRequestURIName, encRequestURI, 0)
+}
+
 // DropPKCECookie sets a code verifier cookie into the response.
 func (cm *Manager) DropPKCECookie(wrt http.ResponseWriter, codeVerifier string) {
 	cm.DropCookie(wrt, cm.CookiePKCEName, codeVerifier, 0)

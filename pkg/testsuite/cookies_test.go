@@ -399,7 +399,7 @@ func TestCustomCookieNames(t *testing.T) {
 					ExpectedLoginCookiesValidator: map[string]func(*testing.T, *config.Config, string) bool{
 						customStateName: func(t *testing.T, _ *config.Config, value string) bool {
 							t.Helper()
-							return assert.NotEmpty(t, value)
+							return assert.Empty(t, value)
 						},
 					},
 				},
@@ -474,7 +474,7 @@ func TestCustomCookieNames(t *testing.T) {
 					ExpectedLoginCookiesValidator: map[string]func(*testing.T, *config.Config, string) bool{
 						customRedirectName: func(t *testing.T, _ *config.Config, value string) bool {
 							t.Helper()
-							return assert.NotEmpty(t, value)
+							return assert.Empty(t, value)
 						},
 					},
 				},
@@ -501,7 +501,7 @@ func TestCustomCookieNames(t *testing.T) {
 					ExpectedLoginCookiesValidator: map[string]func(*testing.T, *config.Config, string) bool{
 						customPKCEName: func(t *testing.T, _ *config.Config, value string) bool {
 							t.Helper()
-							return assert.NotEmpty(t, value)
+							return assert.Empty(t, value)
 						},
 					},
 				},
