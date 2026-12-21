@@ -1111,22 +1111,16 @@ func TestCallbackURL(t *testing.T) {
 			ExpectedCode: http.StatusBadRequest,
 		},
 		{
-			URI:              uri + "?code=fake",
-			ExpectedCookies:  map[string]string{cfg.CookieAccessName: ""},
-			ExpectedLocation: "/",
-			ExpectedCode:     http.StatusSeeOther,
+			URI:          uri + "?code=fake",
+			ExpectedCode: http.StatusForbidden,
 		},
 		{
-			URI:              uri + "?code=fake&state=/admin",
-			ExpectedCookies:  map[string]string{cfg.CookieAccessName: ""},
-			ExpectedLocation: "/",
-			ExpectedCode:     http.StatusSeeOther,
+			URI:          uri + "?code=fake&state=/admin",
+			ExpectedCode: http.StatusForbidden,
 		},
 		{
-			URI:              uri + "?code=fake&state=L2FkbWlu",
-			ExpectedCookies:  map[string]string{cfg.CookieAccessName: ""},
-			ExpectedLocation: "/",
-			ExpectedCode:     http.StatusSeeOther,
+			URI:          uri + "?code=fake&state=L2FkbWlu",
+			ExpectedCode: http.StatusForbidden,
 		},
 	}
 	newFakeProxy(cfg, &fakeAuthConfig{}).RunTests(t, requests)

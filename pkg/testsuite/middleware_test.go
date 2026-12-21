@@ -114,12 +114,12 @@ func TestOauthRequests(t *testing.T) {
 	requests := []fakeRequest{
 		{
 			URI:          "/oauth/authorize",
-			Redirects:    true,
-			ExpectedCode: http.StatusSeeOther,
+			Redirects:    false,
+			ExpectedCode: http.StatusForbidden,
 		},
 		{
 			URI:          "/oauth/callback",
-			Redirects:    true,
+			Redirects:    false,
 			ExpectedCode: http.StatusBadRequest,
 		},
 		{
@@ -320,12 +320,12 @@ func TestOauthRequestsWithBaseURI(t *testing.T) {
 	requests := []fakeRequest{
 		{
 			URI:          TestBaseURI + "/oauth/authorize",
-			Redirects:    true,
-			ExpectedCode: http.StatusSeeOther,
+			Redirects:    false,
+			ExpectedCode: http.StatusForbidden,
 		},
 		{
 			URI:          TestBaseURI + "/oauth/callback",
-			Redirects:    true,
+			Redirects:    false,
 			ExpectedCode: http.StatusBadRequest,
 		},
 		{

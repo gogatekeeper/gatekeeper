@@ -1573,10 +1573,67 @@ func TestAuthorizationTemplate(t *testing.T) {
 	}
 	requests := []fakeRequest{
 		{
-			URI:                     uri,
-			Redirects:               true,
-			ExpectedCode:            http.StatusOK,
+			URI:          uri + "?state=xyz",
+			Redirects:    true,
+			ExpectedCode: http.StatusOK,
+			Cookies: []*http.Cookie{
+				{ //nolint:gosec
+					Name:   constant.RequestStateCookie,
+					Path:   "/",
+					Domain: "127.0.0.1",
+					Value:  "xyz",
+				},
+			},
 			ExpectedContentContains: "Sign In",
+		},
+		{
+			URI:          uri,
+			Redirects:    false,
+			ExpectedCode: http.StatusForbidden,
+		},
+		{
+			URI:          uri + "?state=xxx",
+			Redirects:    false,
+			ExpectedCode: http.StatusForbidden,
+			Cookies: []*http.Cookie{
+				{ //nolint:gosec
+					Name:   constant.RequestStateCookie,
+					Path:   "/",
+					Domain: "127.0.0.1",
+					Value:  "xyz",
+				},
+			},
+		},
+		{
+			URI:          uri + "?state=xyz",
+			Redirects:    false,
+			ExpectedCode: http.StatusForbidden,
+			Cookies: []*http.Cookie{
+				{ //nolint:gosec
+					Name:   constant.RequestStateCookie,
+					Path:   "/",
+					Domain: "127.0.0.1",
+					Value:  "xxx",
+				},
+			},
+		},
+		{
+			URI:          uri + "?state=xyz",
+			Redirects:    true,
+			ExpectedCode: http.StatusForbidden,
+		},
+		{
+			URI:          uri,
+			Redirects:    false,
+			ExpectedCode: http.StatusForbidden,
+			Cookies: []*http.Cookie{
+				{ //nolint:gosec
+					Name:   constant.RequestStateCookie,
+					Path:   "/",
+					Domain: "127.0.0.1",
+					Value:  "xxx",
+				},
+			},
 		},
 	}
 	newFakeProxy(cfg, &fakeAuthConfig{}).RunTests(t, requests)

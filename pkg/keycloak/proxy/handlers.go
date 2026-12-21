@@ -72,6 +72,14 @@ func oauthAuthorizationHandler(
 			return
 		}
 
+		var state string
+		if registrationEnabled {
+			state = cookManager.DropStateParameterCookie(req, wrt)
+			cookManager.DropRequestURICookie(wrt, "/")
+		} else {
+			state = req.URL.Query().Get("state")
+		}
+
 		scope.Logger.Debug("authorization handler")
 
 		redirectURL, err := getRedirectionURL(wrt, req)
@@ -140,7 +148,7 @@ func oauthAuthorizationHandler(
 		}
 
 		authURL := conf.AuthCodeURL(
-			req.URL.Query().Get("state"),
+			state,
 			authCodeOptions...,
 		)
 
@@ -234,6 +242,7 @@ func oauthCallbackHandler(
 			getRedirectionURL,
 		)
 		if err != nil {
+			scope.Logger.Error(err.Error())
 			return
 		}
 

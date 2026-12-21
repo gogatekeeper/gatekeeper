@@ -241,12 +241,16 @@ func GetRedirectionURL(
 		}
 
 		if !noState {
-			state, _ := req.Cookie(cookieOAuthStateName)
-
-			if state != nil && req.URL.Query().Get("state") != state.Value {
-				logger.Error("state parameter mismatch")
+			state, err := req.Cookie(cookieOAuthStateName)
+			switch {
+			case errors.Is(err, http.ErrNoCookie):
 				wrt.WriteHeader(http.StatusForbidden)
-
+				return "", apperrors.ErrStateParamCookieMissing
+			case state.Value == "":
+				wrt.WriteHeader(http.StatusForbidden)
+				return "", apperrors.ErrStateParamCookieEmpty
+			case req.URL.Query().Get("state") != state.Value:
+				wrt.WriteHeader(http.StatusForbidden)
 				return "", apperrors.ErrStateParamMismatch
 			}
 		}
